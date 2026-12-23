@@ -4,35 +4,26 @@ A Kotlin library for reading and writing Note Block Song (.nbs) files.
 
 ### Adding OpenNBS to your project
 
-Using the [JitPack] Package Repository.
+OpenNBS is published on Maven Central.
 
 #### Gradle (Kotlin DSL)
 ```kotlin
 repositories {
-    maven("https://jitpack.io") {
-        name = "jitpack.io"
-    }
+    mavenCentral()
 }
 
 dependencies {
-    implementation("dev.ruipereira:opennbs:v1.1.0")
+    implementation("dev.ruipereira.opennbs:opennbs:VERSION")
 }
 ```
 
 #### Apache Maven
 ```xml
-<repositories>
-    <repository>
-        <id>jitpack.io</id>
-        <url>https://jitpack.io</url>
-    </repository>
-</repositories>
-
 <dependencies>
     <dependency>
-        <groupId>dev.ruipereira</groupId>
+        <groupId>dev.ruipereira.opennbs</groupId>
         <artifactId>opennbs</artifactId>
-        <version>v1.1.0</version>
+        <version>VERSION</version>
     </dependency>
 </dependencies>
 ```
@@ -58,5 +49,3 @@ import kotlin.io.path.Path
 val outputPath = Path("output.nbs")
 OpenNBS.encodeToFile(song, outputPath)
 ```
-
-[JitPack]: https://jitpack.io/#dev.ruipereira/opennbs

@@ -11,6 +11,7 @@ jobs:
   release:
     name: Release
     runs-on: ubuntu-latest
+    environment: release
 
     steps:
       - uses: actions/checkout@v6
@@ -24,8 +25,29 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
 
-      - name: Check and build JARs with Gradle Wrapper
-        run: ./gradlew check jar sourcesJar javadocJar
+      - name: Verify Git tag matches project version
+        run: |
+          PROJECT_VERSION=$(./gradlew -q properties --property version | sed -n 's/^version: //p')
+          EXPECTED_TAG="v${PROJECT_VERSION}"
+          echo "Project version: ${PROJECT_VERSION}"
+          echo "Git tag: ${GITHUB_REF_NAME}"
+          if [[ "${PROJECT_VERSION}" == *-dev || "${PROJECT_VERSION}" == *-SNAPSHOT ]]; then
+            echo "::error::Cannot publish a development/snapshot version (${PROJECT_VERSION})."
+            exit 1
+          fi
+          if [[ "${GITHUB_REF_NAME}" != "${EXPECTED_TAG}" ]]; then
+            echo "::error::Git tag (${GITHUB_REF_NAME}) does not match project version (${EXPECTED_TAG})."
+            exit 1
+          fi
+
+      - name: Check and publish to Maven Central
+        run: ./gradlew check publishToMavenCentral
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.SIGNING_KEY_ID }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
