@@ -3,6 +3,7 @@ package dev.ruipereira.opennbs
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Path
@@ -15,11 +16,10 @@ import kotlin.io.path.notExists
 import kotlin.io.path.outputStream
 
 /**
- * Utility methods to decode and encode Note Block Song (.nbs) files.
+ * Utility functions for decoding and encoding Note Block Song (`.nbs`) files.
  *
- * This implementation supports versions from Classic up to Version 6,
- * handling the structural changes in headers, note data, and layer properties
- * introduced across the format's history.
+ * Supports all NBS format versions from [Version.CLASSIC] through [Version.V6], handling the structural differences in
+ * headers, notes, layers, and custom instruments across format revisions.
  */
 public object OpenNBS {
     /** The maximum allowed length for strings to prevent memory exhaustion during parsing. */
@@ -29,11 +29,14 @@ public object OpenNBS {
     private val EMPTY_LAYER = Layer(name = "")
 
     /**
-     * Decodes an NBS file from the given [Path].
+     * Decodes a [Song] from the `.nbs` file at [path].
      *
-     * @param path The path to the .nbs file.
-     * @return A [Song] object containing the parsed data.
-     * @throws IllegalArgumentException if the path is not a regular file.
+     * @param path The path to the `.nbs` file to read.
+     * @return The decoded [Song] with unmodifiable, index-sorted collections.
+     * @throws IllegalArgumentException if [path] is not a regular file or the file contains invalid or unsupported NBS
+     * data.
+     * @throws EOFException if the file ends unexpectedly.
+     * @throws IOException if an I/O error occurs while reading the file.
      */
     @JvmStatic
     public fun decodeFromFile(path: Path): Song {
@@ -42,10 +45,12 @@ public object OpenNBS {
     }
 
     /**
-     * Decodes an NBS song from a [ByteArray].
+     * Decodes a [Song] from raw `.nbs` [bytes].
      *
-     * @param bytes The raw .nbs bytes.
-     * @return A [Song] object containing the parsed data.
+     * @param bytes The raw `.nbs` byte array.
+     * @return The decoded [Song] with unmodifiable, index-sorted collections.
+     * @throws EOFException if [bytes] ends unexpectedly.
+     * @throws IllegalArgumentException if [bytes] contains invalid or unsupported NBS data.
      */
     @JvmStatic
     public fun decodeFromByteArray(bytes: ByteArray): Song {
@@ -53,16 +58,18 @@ public object OpenNBS {
     }
 
     /**
-     * Decodes an NBS file from an [InputStream].
+     * Decodes a [Song] from an NBS [inputStream].
      *
-     * This method handles the logic of detecting whether a file is in the "Classic"
-     * format (where the first two bytes are the song length) or a modern versioned
-     * format (where the first two bytes are zero).
+     * Automatically detects whether the stream uses [Version.CLASSIC] (first two bytes represent the song length) or a
+     * versioned format ([Version.V1] through [Version.V6], where the first two bytes are `0`). Optional layer and
+     * custom instrument sections are handled gracefully if omitted, and the returned [Song] uses unmodifiable,
+     * index-sorted collections. The caller remains responsible for closing [inputStream].
      *
-     * @param inputStream The stream to read from.
-     * @return A [Song] object containing the parsed data.
-     * @throws EOFException if the stream ends unexpectedly.
-     * @throws IllegalArgumentException if the file contains invalid or unsupported data.
+     * @param inputStream The stream to read `.nbs` data from.
+     * @return The decoded [Song].
+     * @throws EOFException if [inputStream] ends unexpectedly.
+     * @throws IllegalArgumentException if the stream contains invalid or unsupported NBS data.
+     * @throws IOException if an I/O error occurs while reading from [inputStream].
      */
     @JvmStatic
     public fun decode(inputStream: InputStream): Song {
@@ -202,12 +209,14 @@ public object OpenNBS {
     }
 
     /**
-     * Encodes a [Song] object and saves it to a file [Path].
+     * Encodes [song] into the `.nbs` file at [path] using the target NBS [version].
      *
-     * @param song A [Song] object.
-     * @param path The path to the .nbs file.
-     * @param version The target NBS version (defaults to the song's current version).
-     * @throws IllegalArgumentException if the path exists and is not a regular file.
+     * @param song The [Song] to encode.
+     * @param path The destination path for the `.nbs` file. Must either not exist or be a regular file.
+     * @param version The target NBS format [Version]. Defaults to [Song.version].
+     * @throws IllegalArgumentException if [path] exists and is not a regular file, or if encoded values exceed NBS
+     * binary format bounds.
+     * @throws IOException if an I/O error occurs while writing the file.
      */
     @JvmStatic
     @JvmOverloads
@@ -219,11 +228,12 @@ public object OpenNBS {
     }
 
     /**
-     * Encodes a [Song] into a [ByteArray] using the specified NBS version.
+     * Encodes [song] into a raw `.nbs` [ByteArray] using the target NBS [version].
      *
-     * @param song The song to encode.
-     * @param version The target NBS version (defaults to the song's current version).
-     * @return The encoded .nbs bytes.
+     * @param song The [Song] to encode.
+     * @param version The target NBS format [Version]. Defaults to [Song.version].
+     * @return The encoded `.nbs` bytes.
+     * @throws IllegalArgumentException if encoded values exceed NBS binary format bounds.
      */
     @JvmStatic
     @JvmOverloads
@@ -234,15 +244,19 @@ public object OpenNBS {
     }
 
     /**
-     * Encodes a [Song] into an [OutputStream] using the specified NBS version.
+     * Encodes [song] into an [outputStream] using the target NBS [version].
      *
-     * If the specified version is lower than the song's native version, advanced
-     * data (like panning or pitch) may be truncated to fit the older format.
+     * When encoding to an older [version], fields not supported by that revision (such as looping, layer locking,
+     * panning, or note pitch) are omitted. Sparse layer indices are padded with empty default layers, and the encoded
+     * song length automatically extends to cover the last note tick. [Version.CLASSIC] requires an effective song
+     * length of at least `1`. The caller remains responsible for closing [outputStream].
      *
-     * @param song The song to encode.
-     * @param outputStream The stream to write to.
-     * @param version The target NBS version (defaults to the song's current version).
-     * @throws IllegalArgumentException if encoded values exceed NBS binary format bounds.
+     * @param song The [Song] to encode.
+     * @param outputStream The stream to write `.nbs` data to.
+     * @param version The target NBS format [Version]. Defaults to [Song.version].
+     * @throws IllegalArgumentException if encoded values exceed NBS binary format bounds (including length `0` when
+     * encoding as [Version.CLASSIC]).
+     * @throws IOException if an I/O error occurs while writing to [outputStream].
      */
     @JvmStatic
     @JvmOverloads
