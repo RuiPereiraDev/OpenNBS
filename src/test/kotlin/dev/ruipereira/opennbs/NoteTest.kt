@@ -25,6 +25,22 @@ class NoteTest {
     }
 
     @Test
+    fun `test valid instrument bounds`() {
+        assertEquals(0, Note(instrument = 0).instrument)
+        assertEquals(255, Note(instrument = 255).instrument)
+    }
+
+    @Test
+    fun `test invalid instrument`() {
+        assertFailsWith<IllegalArgumentException> {
+            Note(instrument = -1)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            Note(instrument = 256)
+        }
+    }
+
+    @Test
     fun `test invalid key`() {
         assertFailsWith<IllegalArgumentException> {
             Note(instrument = 0, key = -1)
@@ -55,12 +71,18 @@ class NoteTest {
     }
 
     @Test
+    fun `test valid pitch bounds`() {
+        assertEquals(-32768, Note(instrument = 0, pitch = Short.MIN_VALUE.toInt()).pitch)
+        assertEquals(32767, Note(instrument = 0, pitch = Short.MAX_VALUE.toInt()).pitch)
+    }
+
+    @Test
     fun `test invalid pitch`() {
         assertFailsWith<IllegalArgumentException> {
-            Note(instrument = 0, pitch = -1201)
+            Note(instrument = 0, pitch = -32769)
         }
         assertFailsWith<IllegalArgumentException> {
-            Note(instrument = 0, pitch = 1201)
+            Note(instrument = 0, pitch = 32768)
         }
     }
 

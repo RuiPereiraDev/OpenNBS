@@ -1,5 +1,8 @@
 package dev.ruipereira.opennbs
 
+import java.util.Collections
+import java.util.NavigableMap
+import java.util.SortedMap
 import java.util.TreeMap
 
 /**
@@ -30,13 +33,13 @@ import java.util.TreeMap
  */
 public data class Song(
     val name: String,
-    val version: Version = Version.V5,
+    val version: Version = Version.V6,
     val author: String = "",
     val originalAuthor: String = "",
     val description: String = "",
     val length: Int = 0,
     val tempo: Int = 1000,
-    val vanillaInstrumentCount: Int = 16,
+    val vanillaInstrumentCount: Int = if (version >= Version.V6) 20 else 16,
     val autoSaving: Boolean = false,
     val autoSavingDuration: Int = 10,
     val timeSignature: Int = 4,
@@ -52,6 +55,18 @@ public data class Song(
     val layers: Map<Int, Layer> = emptyMap(),
     val customInstruments: List<Instrument> = emptyList()
 ) {
+    init {
+        require(length in 0..65535) { "Length must be between 0 and 65535" }
+        require(tempo in 0..65535) { "Tempo must be between 0 and 65535" }
+        require(vanillaInstrumentCount in 0..255) { "Vanilla instrument count must be between 0 and 255" }
+        require(autoSavingDuration in 0..255) { "Auto-saving duration must be between 0 and 255" }
+        require(timeSignature in 0..255) { "Time signature must be between 0 and 255" }
+        require(maxLoopCount in 0..255) { "Max loop count must be between 0 and 255" }
+        require(loopStartTick in 0..65535) { "Loop start tick must be between 0 and 65535" }
+        require(layers.keys.all { it >= 0 }) { "Layer IDs must be non-negative" }
+        require(customInstruments.size <= 255) { "Custom instrument count cannot exceed 255" }
+    }
+
     /**
      * The number of layers in the song.
      */
@@ -63,9 +78,14 @@ public data class Song(
     val customInstrumentCount: Int get() = customInstruments.size
 
     @TempoChangeAPI
-    private val _tempoChanges: TreeMap<Int, Int> by lazy {
+    private val _tempoChanges: NavigableMap<Int, Int> by lazy {
+        if (customInstruments.none { it.isTempoChanger() }) {
+            return@lazy Collections.emptyNavigableMap()
+        }
+
         val changes = TreeMap<Int, Int>()
-        for (layer in layers.values) {
+        val orderedLayers = if (layers is SortedMap) layers.values else layers.toSortedMap().values
+        for (layer in orderedLayers) {
             for ((tick, note) in layer.notes) {
                 if (note.instrument >= vanillaInstrumentCount) {
                     val index = note.instrument - vanillaInstrumentCount
@@ -74,7 +94,7 @@ public data class Song(
                 }
             }
         }
-        return@lazy changes
+        Collections.unmodifiableNavigableMap(changes)
     }
 
     /**
@@ -83,7 +103,7 @@ public data class Song(
      * This property is part of the experimental Tempo Change API.
      */
     @TempoChangeAPI
-    val tempoChanges: Map<Int, Int> by lazy { _tempoChanges.toMap() }
+    val tempoChanges: Map<Int, Int> get() = _tempoChanges
 
     /**
      * Checks if the song has any tempo changes.

@@ -45,4 +45,14 @@ class LayerTest {
             Layer(name = "", panning = 201)
         }
     }
+
+    @Test
+    fun `test valid and invalid note ticks`() {
+        val layer = Layer(name = "", notes = mapOf(0 to Note(instrument = 0)))
+        assertEquals(1, layer.notes.size)
+
+        assertFailsWith<IllegalArgumentException> {
+            Layer(name = "", notes = mapOf(-1 to Note(instrument = 0)))
+        }
+    }
 }

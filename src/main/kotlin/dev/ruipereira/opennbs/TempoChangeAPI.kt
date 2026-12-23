@@ -9,4 +9,12 @@ package dev.ruipereira.opennbs
     level = RequiresOptIn.Level.ERROR,
     message = "This API is experimental. It could change in the future without notice."
 )
+@Retention(AnnotationRetention.BINARY)
+@Target(
+    AnnotationTarget.CLASS,
+    AnnotationTarget.PROPERTY,
+    AnnotationTarget.FUNCTION,
+    AnnotationTarget.FIELD,
+)
+@MustBeDocumented
 public annotation class TempoChangeAPI

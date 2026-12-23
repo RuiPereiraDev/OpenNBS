@@ -23,5 +23,5 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
 
-      - name: Test with Gradle Wrapper
-        run: ./gradlew test
+      - name: Test and generate docs with Gradle Wrapper
+        run: ./gradlew check :dokkaGenerate
