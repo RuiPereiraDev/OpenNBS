@@ -3,25 +3,42 @@ name: Test
 on:
   push:
     branches: [ "main" ]
-    tags-ignore: [ "v*.*.*" ]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
-      - name: Setup Java 21
-        uses: actions/setup-java@v5
+      - name: Setup Java 25
+        uses: actions/setup-java@v6
         with:
-          java-version: 21
+          java-version: 25
           distribution: corretto
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@v6
 
-      - name: Test and generate docs with Gradle Wrapper
-        run: ./gradlew check :dokkaGenerate
+      - name: Test, generate docs, and verify packaging
+        run: ./gradlew check :dokkaGenerate publishToMavenLocal
+
+      - name: Upload test report on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-report
+          path: build/reports/tests/test
+          if-no-files-found: ignore
+          retention-days: 7
