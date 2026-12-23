@@ -1,9 +1,17 @@
 package dev.ruipereira.opennbs
 
 /**
- * Marks declarations that are experimental and related to Tempo Changes.
+ * Marks declarations belonging to the experimental Tempo Change API.
  *
- * This API is subject to change in future versions.
+ * Tempo changers are an OpenNBS convention that uses a custom [Instrument] named
+ * [Instrument.TEMPO_CHANGER_INSTRUMENT_NAME] whose note [pitch][Note.pitch] encodes a new song tempo. This API is
+ * subject to change or removal in future versions without notice.
+ *
+ * @see Song.tempoChanges
+ * @see Song.hasTempoChanger
+ * @see Song.getTempoAtTick
+ * @see Note.tempoFromPitch
+ * @see Instrument.isTempoChanger
  */
 @RequiresOptIn(
     level = RequiresOptIn.Level.ERROR,

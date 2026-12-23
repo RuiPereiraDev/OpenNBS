@@ -3,10 +3,11 @@ package dev.ruipereira.opennbs
 /**
  * Represents a custom instrument in a Note Block Song.
  *
- * @property name The name of the instrument.
- * @property file The file name of the instrument sound.
- * @property key The key of the instrument (0-87).
- * @property pressPianoKey Whether the piano key is pressed when playing the instrument.
+ * @property name The display name of the instrument.
+ * @property file The sound file path relative to the sounds directory.
+ * @property key The base pitch key of the instrument, in `0..87` (standard 88-key piano range, `0` = A0, `87` = C8).
+ * @property pressPianoKey Whether the piano key is visually pressed in the editor when playing the instrument.
+ * @throws IllegalArgumentException if [key] is outside `0..87`.
  */
 public data class Instrument(
     val name: String,
@@ -19,22 +20,24 @@ public data class Instrument(
     }
 
     /**
-     * Checks if this instrument is a tempo changer.
+     * Returns whether this instrument is a tempo changer.
      *
-     * This function is part of the experimental Tempo Change API.
+     * An instrument is recognized as a tempo changer when its [name] equals [TEMPO_CHANGER_INSTRUMENT_NAME].
      *
-     * @return True if the instrument is a tempo changer, false otherwise.
+     * @return `true` if this instrument is a tempo changer, `false` otherwise.
+     * @see TempoChangeAPI
      */
     @TempoChangeAPI
     public fun isTempoChanger(): Boolean {
         return name == TEMPO_CHANGER_INSTRUMENT_NAME
     }
 
+    /** Companion constants for [Instrument]. */
     public companion object {
         /**
-         * The name of the instrument used for tempo changes.
+         * The custom instrument [name] used to identify tempo changer instruments (`"Tempo Changer"`).
          *
-         * This property is part of the experimental Tempo Change API.
+         * @see TempoChangeAPI
          */
         @TempoChangeAPI
         public const val TEMPO_CHANGER_INSTRUMENT_NAME: String = "Tempo Changer"

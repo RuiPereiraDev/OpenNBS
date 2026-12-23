@@ -3,11 +3,14 @@ package dev.ruipereira.opennbs
 /**
  * Represents a note in a Note Block Song.
  *
- * @property instrument The instrument ID (0-255).
- * @property key The key of the note (0-87).
- * @property volume The volume of the note (0-100).
- * @property panning The panning of the note (0-200, 100 is center).
- * @property pitch The pitch of the note (-32768 to 32767 cents).
+ * @property instrument The instrument ID, in `0..255`. IDs below [Song.vanillaInstrumentCount] reference built-in
+ * instruments; higher IDs index into [Song.customInstruments].
+ * @property key The musical key of the note, in `0..87` (standard 88-key piano range, `0` = A0, `87` = C8; Minecraft
+ * note blocks span `33..57`).
+ * @property volume The volume of the note, in `0..100` (percentage).
+ * @property panning The stereo panning of the note, in `0..200` (`0` = left, `100` = center, `200` = right).
+ * @property pitch The fine pitch adjustment of the note in cents, in `-32768..32767` (`100` cents = 1 semitone).
+ * @throws IllegalArgumentException if any property is outside its valid range.
  */
 public data class Note(
     val instrument: Int,
@@ -25,11 +28,12 @@ public data class Note(
     }
 
     /**
-     * Calculates the tempo from the note's pitch.
+     * Calculates the song tempo encoded by this note's [pitch].
      *
-     * This function is part of the experimental Tempo Change API.
+     * Computed as `abs(pitch) * 100 / 15`, expressed in hundredths of a tick per second (`TPS * 100`).
      *
-     * @return The calculated tempo.
+     * @return The calculated tempo in `TPS * 100`.
+     * @see TempoChangeAPI
      */
     @TempoChangeAPI
     public fun tempoFromPitch(): Int {
