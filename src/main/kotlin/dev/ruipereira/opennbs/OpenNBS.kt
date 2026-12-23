@@ -174,7 +174,7 @@ public object OpenNBS {
         }
 
         // Fallback: preserve notes on layer indices not covered by the header layer count
-        for ((layer, notes) in layerNotesMap) {
+        for ([layer, notes] in layerNotesMap) {
             if (layer !in layers) {
                 layers[layer] = Layer(name = "", notes = Collections.unmodifiableSortedMap(notes))
             }
@@ -265,8 +265,8 @@ public object OpenNBS {
 
         // Group notes by tick; iterating sortedLayers guarantees ascending layerId per tick
         val notesByTick = TreeMap<Int, MutableList<Pair<Int, Note>>>()
-        for ((layerId, layer) in sortedLayers) {
-            for ((tick, note) in layer.notes) {
+        for ([layerId, layer] in sortedLayers) {
+            for ([tick, note] in layer.notes) {
                 notesByTick.getOrPut(tick) { mutableListOf() }.add(layerId to note)
             }
         }
@@ -318,14 +318,14 @@ public object OpenNBS {
 
         // Write Notes using the jump system
         var lastTick = -1
-        for ((tick, notesInTick) in notesByTick) {
+        for ([tick, notesInTick] in notesByTick) {
             val tickJump = tick - lastTick
             require(tickJump in 1..65535) { "Tick jump out of range (1..65535): $tickJump" }
             outputStream.writeShort(tickJump)
             lastTick = tick
 
             var lastLayerId = -1
-            for ((layerId, note) in notesInTick) {
+            for ([layerId, note] in notesInTick) {
                 val layerJump = layerId - lastLayerId
                 require(layerJump in 1..65535) { "Layer jump out of range (1..65535): $layerJump" }
                 outputStream.writeShort(layerJump)

@@ -90,7 +90,7 @@ public data class Song(
         val changes = TreeMap<Int, Int>()
         val orderedLayers = if (layers is SortedMap) layers.values else layers.toSortedMap().values
         for (layer in orderedLayers) {
-            for ((tick, note) in layer.notes) {
+            for ([tick, note] in layer.notes) {
                 if (note.instrument >= vanillaInstrumentCount) {
                     val index = note.instrument - vanillaInstrumentCount
                     val inst = customInstruments.getOrNull(index) ?: continue
