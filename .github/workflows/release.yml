@@ -4,30 +4,40 @@ on:
   push:
     tags: [ "v*.*.*" ]
 
-permissions:
-  contents: write
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release:
     name: Release
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment: release
+    permissions:
+      contents: write
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
-      - name: Setup Java 21
-        uses: actions/setup-java@v5
+      - name: Setup Java 25
+        uses: actions/setup-java@v6
         with:
-          java-version: 21
+          java-version: 25
           distribution: corretto
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Verify Git tag matches project version
         run: |
           PROJECT_VERSION=$(./gradlew -q properties --property version | sed -n 's/^version: //p')
+          if [[ -z "${PROJECT_VERSION}" ]]; then
+            echo "::error::Failed to resolve project version from Gradle."
+            exit 1
+          fi
           EXPECTED_TAG="v${PROJECT_VERSION}"
           echo "Project version: ${PROJECT_VERSION}"
           echo "Git tag: ${GITHUB_REF_NAME}"
@@ -40,8 +50,11 @@ jobs:
             exit 1
           fi
 
-      - name: Check and publish to Maven Central
-        run: ./gradlew check publishToMavenCentral
+      - name: Run checks
+        run: ./gradlew check
+
+      - name: Publish to Maven Central
+        run: ./gradlew publishToMavenCentral
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
@@ -50,9 +63,17 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
+          fail_on_unmatched_files: true
           files: build/libs/*.jar
+
+  docs:
+    name: Docs
+    needs: release
+    uses: ./.github/workflows/docs.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
