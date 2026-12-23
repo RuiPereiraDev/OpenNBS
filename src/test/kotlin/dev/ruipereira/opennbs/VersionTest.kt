@@ -7,6 +7,7 @@ import kotlin.test.assertNull
 class VersionTest {
     @Test
     fun `test version to int`() {
+        assertEquals(6, Version.V6.asInt)
         assertEquals(5, Version.V5.asInt)
         assertEquals(4, Version.V4.asInt)
         assertEquals(3, Version.V3.asInt)
@@ -17,6 +18,7 @@ class VersionTest {
 
     @Test
     fun `test version from int`() {
+        assertEquals(Version.V6, Version.fromInt(6))
         assertEquals(Version.V5, Version.fromInt(5))
         assertEquals(Version.V4, Version.fromInt(4))
         assertEquals(Version.V3, Version.fromInt(3))
@@ -24,6 +26,8 @@ class VersionTest {
         assertEquals(Version.V1, Version.fromInt(1))
         assertEquals(Version.CLASSIC, Version.fromInt(0))
 
+        assertNull(Version.fromInt(-1))
+        assertNull(Version.fromInt(7))
         assertNull(Version.fromInt(999))
     }
 }

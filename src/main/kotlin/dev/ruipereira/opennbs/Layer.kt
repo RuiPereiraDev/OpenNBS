@@ -19,5 +19,6 @@ public data class Layer(
     init {
         require(volume in 0..100) { "Volume must be between 0 and 100" }
         require(panning in 0..200) { "Panning must be between 0 and 200" }
+        require(notes.keys.all { it >= 0 }) { "Note ticks must be non-negative" }
     }
 }

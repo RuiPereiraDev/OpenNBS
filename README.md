@@ -7,7 +7,7 @@ A Kotlin library for reading and writing Note Block Song (.nbs) files.
 Using the [JitPack] Package Repository.
 
 #### Gradle (Kotlin DSL)
-```gradle
+```kotlin
 repositories {
     maven("https://jitpack.io") {
         name = "jitpack.io"
@@ -41,6 +41,9 @@ dependencies {
 
 #### Decoding a file
 ```kotlin
+import dev.ruipereira.opennbs.OpenNBS
+import kotlin.io.path.Path
+
 val path = Path("song.nbs")
 val song = OpenNBS.decodeFromFile(path)
 
@@ -49,6 +52,9 @@ println("Song: ${song.name} by ${song.author}")
 
 #### Encoding a file
 ```kotlin
+import dev.ruipereira.opennbs.OpenNBS
+import kotlin.io.path.Path
+
 val outputPath = Path("output.nbs")
 OpenNBS.encodeToFile(song, outputPath)
 ```
