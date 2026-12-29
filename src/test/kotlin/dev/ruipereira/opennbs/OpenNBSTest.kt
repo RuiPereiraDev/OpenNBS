@@ -459,6 +459,132 @@ class OpenNBSTest {
     }
 
     @Test
+    fun `test decode tick index overflow throws IllegalArgumentException`() {
+        val out = ByteArrayOutputStream()
+        out.write(buildMinimalV6Header(layerCount = 0))
+        val tickJumpEntry = byteArrayOf(0xFF.toByte(), 0xFF.toByte(), 0x00, 0x00)
+        repeat(32769) { out.write(tickJumpEntry) }
+
+        val exception = assertFailsWith<IllegalArgumentException> {
+            OpenNBS.decodeFromByteArray(out.toByteArray())
+        }
+        assertEquals("Tick index overflowed", exception.message)
+    }
+
+    @Test
+    fun `test decode layer index overflow throws IllegalArgumentException`() {
+        val out = ByteArrayOutputStream()
+        out.write(buildMinimalV6Header(layerCount = 0))
+        out.write(byteArrayOf(0x01, 0x00)) // tick jump 1 -> tick 0
+        val layerJumpNote = byteArrayOf(
+            0xFF.toByte(), 0xFF.toByte(), // layer jump 65535
+            0x00, 0x2D, 0x64, 0x64, 0x00, 0x00 // inst=0, key=45, vol=100, pan=100, pitch=0
+        )
+        repeat(32768) { out.write(layerJumpNote) }
+        out.write(byteArrayOf(0xFF.toByte(), 0xFF.toByte())) // 32769th jump overflows layer negative
+
+        val exception = assertFailsWith<IllegalArgumentException> {
+            OpenNBS.decodeFromByteArray(out.toByteArray())
+        }
+        assertEquals("Layer index overflowed", exception.message)
+    }
+
+    @Test
+    fun `test songs longer than 65535 ticks clamp header length and preserve notes`() {
+        for (version in listOf(Version.CLASSIC, Version.V1, Version.V2, Version.V6)) {
+            val song = Song(
+                name = "Long Song $version",
+                version = version,
+                length = 0,
+                layers = mapOf(
+                    0 to Layer(
+                        name = "Main",
+                        notes = mapOf(
+                            0 to Note(instrument = 0, key = 40),
+                            40000 to Note(instrument = 1, key = 50),
+                            70000 to Note(instrument = 2, key = 60)
+                        )
+                    )
+                )
+            )
+
+            val decoded = OpenNBS.decodeFromByteArray(OpenNBS.encodeToByteArray(song))
+            assertEquals(version, decoded.version)
+            assertEquals(65535, decoded.length)
+            assertEquals(Note(instrument = 0, key = 40), decoded.layers[0]?.notes?.get(0))
+            assertEquals(Note(instrument = 1, key = 50), decoded.layers[0]?.notes?.get(40000))
+            assertEquals(Note(instrument = 2, key = 60), decoded.layers[0]?.notes?.get(70000))
+        }
+    }
+
+    @Test
+    fun `test encode tick jump bounds`() {
+        val jumpOverflow = Song(
+            name = "Tick Jump Overflow",
+            version = Version.V6,
+            layers = mapOf(
+                0 to Layer(name = "Main", notes = mapOf(65535 to Note(instrument = 0)))
+            )
+        )
+        val exception = assertFailsWith<IllegalArgumentException> {
+            OpenNBS.encodeToByteArray(jumpOverflow)
+        }
+        assertEquals("Tick jump out of range (1..65535): 65536", exception.message)
+
+        val gapOverflow = Song(
+            name = "Tick Gap Overflow",
+            version = Version.V6,
+            layers = mapOf(
+                0 to Layer(
+                    name = "Main",
+                    notes = mapOf(
+                        0 to Note(instrument = 0),
+                        70000 to Note(instrument = 1)
+                    )
+                )
+            )
+        )
+        val gapException = assertFailsWith<IllegalArgumentException> {
+            OpenNBS.encodeToByteArray(gapOverflow)
+        }
+        assertEquals("Tick jump out of range (1..65535): 70000", gapException.message)
+
+        val maxValidJump = Song(
+            name = "Max Valid Jump",
+            version = Version.V6,
+            layers = mapOf(
+                0 to Layer(
+                    name = "Main",
+                    notes = mapOf(
+                        0 to Note(instrument = 0, key = 40),
+                        65535 to Note(instrument = 1, key = 50)
+                    )
+                )
+            )
+        )
+        val decoded = OpenNBS.decodeFromByteArray(OpenNBS.encodeToByteArray(maxValidJump))
+        assertEquals(65535, decoded.length)
+        assertEquals(Note(instrument = 0, key = 40), decoded.layers[0]?.notes?.get(0))
+        assertEquals(Note(instrument = 1, key = 50), decoded.layers[0]?.notes?.get(65535))
+    }
+
+    @Test
+    fun `test file operations propagate decode and encode errors`() {
+        val tempFile = Files.createTempFile("opennbs_error", ".nbs")
+        try {
+            Files.write(tempFile, byteArrayOf(0x00, 0x00))
+            assertFailsWith<EOFException> {
+                OpenNBS.decodeFromFile(tempFile)
+            }
+            assertFailsWith<IllegalArgumentException> {
+                OpenNBS.encodeToFile(Song(name = "Empty Classic", version = Version.CLASSIC, length = 0), tempFile)
+            }
+        } finally {
+            Files.deleteIfExists(tempFile)
+        }
+    }
+
+    @Test
     fun `test v5 song file`() {
         val song = decodeAndEncodeResource("song_v5.nbs")
         assertEquals(Version.V5, song.version)

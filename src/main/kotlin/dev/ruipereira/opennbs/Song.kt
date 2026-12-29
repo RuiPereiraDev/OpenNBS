@@ -30,10 +30,10 @@ import java.util.TreeMap
  * @property looping Whether playback should loop when reaching the end of the song.
  * @property maxLoopCount The maximum number of loop repetitions, in `0..255` (`0` means infinite looping).
  * @property loopStartTick The zero-based tick where each loop iteration restarts, in `0..65535`.
- * @property layers The [Layer] entries of the song, mapped by non-negative zero-based layer index.
+ * @property layers The [Layer] entries of the song, mapped by zero-based layer index in `0..65534`.
  * @property customInstruments The custom [Instrument] definitions of the song (at most `255` entries).
- * @throws IllegalArgumentException if any property is outside its valid range, any key in [layers] is negative, or
- * [customInstruments] has more than `255` entries.
+ * @throws IllegalArgumentException if any property is outside its valid range, any key in [layers] is outside
+ * `0..65534`, or [customInstruments] has more than `255` entries.
  */
 public data class Song(
     val name: String,
@@ -67,7 +67,7 @@ public data class Song(
         require(timeSignature in 0..255) { "Time signature must be between 0 and 255" }
         require(maxLoopCount in 0..255) { "Max loop count must be between 0 and 255" }
         require(loopStartTick in 0..65535) { "Loop start tick must be between 0 and 65535" }
-        require(layers.keys.all { it >= 0 }) { "Layer IDs must be non-negative" }
+        require(layers.keys.all { it in 0..65534 }) { "Layer IDs must be between 0 and 65534" }
         require(customInstruments.size <= 255) { "Custom instrument count cannot exceed 255" }
     }
 
@@ -132,6 +132,7 @@ public data class Song(
      */
     @TempoChangeAPI
     public fun getTempoAtTick(tick: Int): Int {
-        return _tempoChanges.floorEntry(tick)?.value ?: tempo
+        val entry = _tempoChanges.floorEntry(tick)
+        return if (entry != null) entry.value else tempo
     }
 }

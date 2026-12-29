@@ -1,5 +1,7 @@
 package dev.ruipereira.opennbs
 
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
@@ -41,7 +43,7 @@ public object OpenNBS {
     @JvmStatic
     public fun decodeFromFile(path: Path): Song {
         require(path.isRegularFile()) { "The specified path must be a regular file" }
-        path.inputStream().buffered().use { inputStream -> return decode(inputStream) }
+        BufferedInputStream(path.inputStream()).use { inputStream -> return decode(inputStream) }
     }
 
     /**
@@ -140,7 +142,7 @@ public object OpenNBS {
 
         // V1 and V2 files length wasn't explicitly defined in the header
         if (version > Version.CLASSIC && version < Version.V3) {
-            length = maxOf(tick, 0)
+            length = tick.coerceIn(0, 65535)
         }
 
         // Read Layers (Optional Part 3)
@@ -151,7 +153,7 @@ public object OpenNBS {
             if (firstByte == -1) {
                 reachedEofBeforePart3 = true
                 repeat(layerCount) { layer ->
-                    val notes = layerNotesMap[layer]?.let { Collections.unmodifiableSortedMap(it) } ?: emptyMap()
+                    val notes = unmodifiableNotesOrEmpty(layerNotesMap[layer])
                     layers[layer] = Layer(name = "", notes = notes)
                 }
             } else {
@@ -161,7 +163,7 @@ public object OpenNBS {
                     } else {
                         inputStream.readString()
                     }
-                    val notes = layerNotesMap[layer]?.let { Collections.unmodifiableSortedMap(it) } ?: emptyMap()
+                    val notes = unmodifiableNotesOrEmpty(layerNotesMap[layer])
                     layers[layer] = Layer(
                         name = layerName,
                         isLocked = if (version >= Version.V4) inputStream.readBoolean() else false,
@@ -224,7 +226,7 @@ public object OpenNBS {
         require(path.notExists() || path.isRegularFile()) {
             "The specified path must not be a directory or special file"
         }
-        path.outputStream().buffered().use { outputStream -> encode(song, outputStream, version) }
+        BufferedOutputStream(path.outputStream()).use { outputStream -> encode(song, outputStream, version) }
     }
 
     /**
@@ -248,8 +250,9 @@ public object OpenNBS {
      *
      * When encoding to an older [version], fields not supported by that revision (such as looping, layer locking,
      * panning, or note pitch) are omitted. Sparse layer indices are padded with empty default layers, and the encoded
-     * song length automatically extends to cover the last note tick. [Version.CLASSIC] requires an effective song
-     * length of at least `1`. The caller remains responsible for closing [outputStream].
+     * song length automatically extends to cover the last note tick (clamped to `65535` in the 2-byte header).
+     * [Version.CLASSIC] requires an effective song length of at least `1`. The caller remains responsible for closing
+     * [outputStream].
      *
      * @param song The [Song] to encode.
      * @param outputStream The stream to write `.nbs` data to.
@@ -272,25 +275,19 @@ public object OpenNBS {
         }
 
         val maxNoteTick = if (notesByTick.isEmpty()) 0 else notesByTick.lastKey()
-        val effectiveLength = maxOf(song.length, maxNoteTick)
-        require(effectiveLength in 0..65535) {
-            "Encoded song length must be between 0 and 65535, got $effectiveLength"
-        }
-        require(version != Version.CLASSIC || effectiveLength > 0) {
+        val headerLength = minOf(maxOf(song.length, maxNoteTick), 65535)
+        require(version != Version.CLASSIC || headerLength > 0) {
             "Classic NBS format cannot encode a song with length 0"
-        }
-
-        val effectiveLayerCount = if (sortedLayers.isEmpty()) 0 else sortedLayers.lastKey() + 1
-        require(effectiveLayerCount in 0..65535) {
-            "Encoded layer count must be between 0 and 65535, got $effectiveLayerCount"
         }
 
         if (version >= Version.V1) {
             outputStream.writeShort(0)
             outputStream.writeByte(version.asInt)
             outputStream.writeByte(song.vanillaInstrumentCount)
-            if (version >= Version.V3) outputStream.writeShort(effectiveLength)
-        } else outputStream.writeShort(effectiveLength)
+            if (version >= Version.V3) outputStream.writeShort(headerLength)
+        } else outputStream.writeShort(headerLength)
+
+        val effectiveLayerCount = if (sortedLayers.isEmpty()) 0 else sortedLayers.lastKey() + 1
 
         // Write Standard Header Information
         outputStream.writeShort(effectiveLayerCount)
@@ -320,14 +317,13 @@ public object OpenNBS {
         var lastTick = -1
         for ([tick, notesInTick] in notesByTick) {
             val tickJump = tick - lastTick
-            require(tickJump in 1..65535) { "Tick jump out of range (1..65535): $tickJump" }
+            require(tickJump <= 65535) { "Tick jump out of range (1..65535): $tickJump" }
             outputStream.writeShort(tickJump)
             lastTick = tick
 
             var lastLayerId = -1
             for ([layerId, note] in notesInTick) {
                 val layerJump = layerId - lastLayerId
-                require(layerJump in 1..65535) { "Layer jump out of range (1..65535): $layerJump" }
                 outputStream.writeShort(layerJump)
                 lastLayerId = layerId
 
@@ -363,6 +359,10 @@ public object OpenNBS {
                 outputStream.writeBoolean(pressPianoKey)
             }
         }
+    }
+
+    private fun unmodifiableNotesOrEmpty(notes: TreeMap<Int, Note>?): Map<Int, Note> {
+        return if (notes != null) Collections.unmodifiableSortedMap(notes) else emptyMap()
     }
 
     private fun InputStream.readByte(): Int {
