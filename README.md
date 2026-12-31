@@ -106,11 +106,9 @@ fun inspectTempoChanges() {
 import dev.ruipereira.opennbs.OpenNBS;
 import dev.ruipereira.opennbs.Song;
 import dev.ruipereira.opennbs.Version;
-import java.nio.file.Path;
 import java.nio.file.Paths;
 
-Path inputPath = Paths.get("song.nbs");
-Song song = OpenNBS.decodeFromFile(inputPath);
+Song song = OpenNBS.decodeFromFile(Paths.get("song.nbs"));
 System.out.println("Song: " + song.getName() + " by " + song.getAuthor());
 
 // Encode using the song's version

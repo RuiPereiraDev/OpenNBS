@@ -60,9 +60,8 @@ class SongTest {
         assertFailsWith<IllegalArgumentException> { Song(name = "", maxLoopCount = 256) }
         assertFailsWith<IllegalArgumentException> { Song(name = "", loopStartTick = -1) }
         assertFailsWith<IllegalArgumentException> { Song(name = "", loopStartTick = 65536) }
-        assertFailsWith<IllegalArgumentException> {
-            Song(name = "", layers = mapOf(-1 to Layer(name = "Negative")))
-        }
+        assertFailsWith<IllegalArgumentException> { Song(name = "", layers = mapOf(-1 to Layer(name = ""))) }
+        assertFailsWith<IllegalArgumentException> { Song(name = "", layers = mapOf(65535 to Layer(name = ""))) }
         assertFailsWith<IllegalArgumentException> {
             Song(name = "", customInstruments = List(256) { Instrument(name = "Inst $it", file = "") })
         }
@@ -120,5 +119,32 @@ class SongTest {
         assertFailsWith<UnsupportedOperationException> {
             mutable[10] = 500
         }
+    }
+
+    @Test
+    @OptIn(TempoChangeAPI::class)
+    fun `test tempo changes ignores out of bounds custom instrument index`() {
+        val tempoChanger = Instrument(name = Instrument.TEMPO_CHANGER_INSTRUMENT_NAME, file = "")
+        val song = Song(
+            name = "Out Of Bounds Inst",
+            version = Version.V6,
+            vanillaInstrumentCount = 20,
+            layers = mapOf(
+                0 to Layer(
+                    name = "Layer 0",
+                    notes = mapOf(
+                        0 to Note(instrument = 20, pitch = 300),
+                        5 to Note(instrument = 21, pitch = 600),
+                        10 to Note(instrument = 0, pitch = 600)
+                    )
+                )
+            ),
+            customInstruments = listOf(tempoChanger)
+        )
+
+        assertTrue(song.hasTempoChanger)
+        assertEquals(mapOf(0 to 2000), song.tempoChanges)
+        assertEquals(2000, song.getTempoAtTick(5))
+        assertEquals(2000, song.getTempoAtTick(10))
     }
 }
