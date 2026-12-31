@@ -11,7 +11,7 @@ plugins {
 }
 
 group = "dev.ruipereira.opennbs"
-version = "1.1.1-dev"
+version = "1.2.0"
 
 dependencies {
     testImplementation(kotlin("test"))

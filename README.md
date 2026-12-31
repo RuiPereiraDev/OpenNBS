@@ -28,7 +28,7 @@ repositories {
 }
 
 dependencies {
-    implementation("dev.ruipereira.opennbs:opennbs:VERSION")
+    implementation("dev.ruipereira.opennbs:opennbs:1.2.0")
 }
 ```
 
@@ -39,7 +39,7 @@ dependencies {
     <dependency>
         <groupId>dev.ruipereira.opennbs</groupId>
         <artifactId>opennbs</artifactId>
-        <version>VERSION</version>
+        <version>1.2.0</version>
     </dependency>
 </dependencies>
 ```
